@@ -95,7 +95,9 @@ Qualquer comando do `motions.mjs` aceita `--arquivo <plano.md>` no lugar do plan
 
 `<seq>` é a chave em `config.json → sequencias` (`corpo`, `lead-a`…) ou o nome da sequência no FilmCraft.
 
-Quando o editor pedir "abre o painel" (ou quiser saber o que falta), ou depois de uma etapa que mudou as pastas, rode `./stlflix.cmd painel`: lê as pastas e o instalador em modo de conferência (não abre o FilmCraft) e o app aberto recarrega sozinho; se não houver janela aberta, abre uma.
+Quando o editor pedir "abre o painel" (ou quiser saber o que falta), rode `./stlflix.cmd painel`: lê as pastas e o instalador em modo de conferência (não abre o FilmCraft) e o app aberto recarrega sozinho; se não houver janela aberta, abre uma. Com a janela do app aberta, o servidor olha as pastas das VSLs a cada 4 s e refaz o painel sozinho quando algo muda (roteiro, transcrições, plano, motions, registro da timeline); não precisa rodar o `painel` depois de cada etapa.
+
+**Entregar** = a timeline montada (decupagem + motions na V2); cor e som o editor faz no DaVinci. O `motions <seq> --aplicar` grava `05-motions/.registro-timeline.json` (sequência, hora e cenas colocadas) e é por ele que o painel marca a etapa como pronta, sem abrir o FilmCraft. Não apague esse arquivo. Se um motion for refeito depois de colocado, o painel pede para colocar de novo.
 
 **App STLFLIX EDITOR**: o painel servido em `http://127.0.0.1:47615` (`4-filmcraft/stlflix/servidor.py`, só atende este computador) e aberto numa janela de app do Edge/Chrome. `./stlflix.cmd app` abre (`--se-fechado`: não abre outra janela se já houver uma); `./stlflix.cmd atalhos` (re)cria o ícone STLFLIX EDITOR na área de trabalho e no menu Iniciar (o instalador já faz). Pela janela do app, as pastas e os motions abrem direto no Windows e o botão ↻ Atualizar lê as pastas de novo. A tela **🎨 Campanhas** do app cria e edita campanhas dos motions (PNGs, cores com prévia, amostra renderizada) sem comando: ofereça ela quando o editor falar em campanha nova (skill `campanha`). Link direto para uma tela: `painel/index.html#ir=campanhas` (ou `#ir=campanha:bf26`, `#ir=VSL-X`). Ícones em `painel/icone*`; manifesto do app em `painel/manifest.webmanifest`.
 
@@ -112,7 +114,7 @@ Cada etapa tem uma skill em `.claude/skills/`: `instalar-kit`, `nova-vsl`, `camp
 5. Editor escreve `04-plano-de-cenas/plano-de-cenas.md` a partir da transcrição e da copy, ou pede um rascunho: comece por `rascunho-plano <seq>` (as marcações da copy) e complete com a skill `plano-de-cenas`.
 5. `motions.mjs render --so …` (teste) → render completo.
 6. `motions <seq>` → aprovação → `--aplicar`; `enquadrar --aplicar`. Editor revisa e salva.
-7. `reconectar` → `checar` (zero erros) → exportar vídeo → `exportar-xml`.
+7. Entrega: a timeline com a decupagem e os motions (cor e som seguem no DaVinci). Se o editor pedir: `reconectar` → `checar` → `exportar-xml`.
 
 ## Operar o FilmCraft fora dos comandos
 

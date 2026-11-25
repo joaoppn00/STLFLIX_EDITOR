@@ -341,6 +341,66 @@ class Servidor(ThreadingHTTPServer):
         super().server_bind()
 
 
+# ---- o painel acompanha o que acontece nas VSLs (comandos do Claude, renders, motions na timeline)
+
+VIGIAR_A_CADA = 4                            # segundos entre uma olhada e outra nas pastas
+# pastas da VSL que não entram: brutos e B-rolls (grandes, às vezes no Drive), a pasta de trabalho do HyperFrames
+# (muda o tempo todo durante o render) e o auto-save do FilmCraft
+NAO_VIGIAR = {"02-brutos", "03-b-rolls", "motions-hf", "auto-save"}
+
+
+def _mexida(pasta):
+    """A mudança mais recente na pasta e no que está logo dentro dela. Itens que começam com "_" ficam de fora:
+    são backups e as miniaturas que o próprio painel grava (senão ele se refaria sem parar)."""
+    try:
+        return max([os.path.getmtime(pasta)] + [e.stat().st_mtime for e in os.scandir(pasta) if not e.name.startswith("_")])
+    except OSError:
+        return 0.0
+
+
+def assinatura():
+    """O que mudou desde a última olhada: a lista de VSLs e, em cada uma, o config e as pastas de trabalho."""
+    from .projeto import Projeto
+    partes = [("vsls.json", _mexida(os.path.dirname(vsls.ARQ)))]
+    for _, p, existe in vsls.todas():
+        if not existe:
+            continue
+        pastas = {p}
+        try:
+            for e in os.scandir(p):
+                if e.is_dir() and not e.name.startswith(("_", ".")) and e.name.lower() not in NAO_VIGIAR:
+                    pastas.add(e.path)
+            proj = Projeto(p)
+            pastas |= {proj.caminho(proj["pastas"][k]) for k in ("motions", "transcricoes", "exports")}
+        except (OSError, ValueError, KeyError):
+            pass
+        partes += [(q, _mexida(q)) for q in sorted(pastas)]
+    return partes
+
+
+def vigiar():
+    """Refaz o painel quando alguma VSL muda, enquanto a janela do app está aberta. Espera a mudança assentar
+    (duas olhadas iguais) para não refazer no meio de um render que grava um .mov atrás do outro."""
+    ultima, vista = None, None
+    while True:
+        time.sleep(VIGIAR_A_CADA)
+        if time.time() - _estado["ping"] > 60 or _estado["gerando"]:      # janela fechada ou já atualizando
+            continue
+        try:
+            agora = assinatura()
+        except Exception:                    # uma pasta sumindo no meio da olhada não derruba o servidor
+            continue
+        if ultima is None:
+            ultima = vista = agora
+            continue
+        if agora != vista:                   # ainda mudando: espera a próxima olhada
+            vista = agora
+            continue
+        if agora != ultima and versao() < max((t for _, t in agora), default=0):   # o painel ainda não viu a mudança
+            atualizar()
+        ultima = agora
+
+
 def servir():
     """Roda o servidor (fica ligado até o computador desligar). Gera o painel ao ligar."""
     try:
@@ -349,6 +409,7 @@ def servir():
         return
     if time.time() - versao() > 60:          # acabou de ser gerado (ex.: pelo `stlflix painel`)? não gera de novo
         atualizar()
+    threading.Thread(target=vigiar, daemon=True).start()
     srv.serve_forever()
 
 

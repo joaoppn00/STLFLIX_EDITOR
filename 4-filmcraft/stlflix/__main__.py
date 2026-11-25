@@ -271,6 +271,7 @@ def cmd_motions(proj, a):
     print(motions.tabela(P, fora))
     if a.aplicar:
         n = motions.aplicar(FC(), proj, a.sequencia, P)
+        motions.registrar_timeline(proj, a.sequencia, [p["id"] for p in P], n)
         print(f"✓ {n} clipes de motion colocados em '{proj.sequencia(a.sequencia)}' ({proj['motions']['trilha']}, "
               f"escala {proj['motions']['escala']:.0f}). Revise e salve com Ctrl+S.")
     else:
