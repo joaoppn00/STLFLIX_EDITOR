@@ -292,18 +292,23 @@ def cmd_recorte(proj, a):
     faltam = [c for c in pedidas if c not in cenas]
     if faltam:
         raise ValueError(f"cena sem motion na trilha {proj['motions']['trilha']} de '{nome}': {', '.join(faltam)} (encaixe os motions antes)")
+    modelos3d = recorte.motions_3d(seq, proj["motions"]["trilha"])     # o modelo passa por trás do ator: não é texto
     trechos = {}
     for c, clipes in cenas.items():
         a0, b0 = recorte.extensao(clipes)
         trechos[c] = recorte.quadros_da_batida(clipes, grandes[c], q) if c in grandes else (a0, b0)
-        marca = "●" if c in pedidas else ("○" if c in grandes else " ")
-        if c in grandes:
-            r0, r1 = trechos[c]
-            tipo = f"número grande · recorte {tc(r0 / q)} → {tc(r1 / q)} ({(r1 - r0) / q:.1f} s)"
+        if a.trecho or c in modelos3d:
+            trechos[c] = recorte.trecho_pedido(a.trecho or "saida", a0, b0, q)
+        marca = "●" if c in pedidas else ("○" if c in grandes or c in modelos3d else " ")
+        r0, r1 = trechos[c]
+        if c in modelos3d:
+            tipo = f"modelo 3D · por trás do ator {tc(r0 / q)} → {tc(r1 / q)} ({(r1 - r0) / q:.1f} s)"
+        elif c in grandes or a.trecho:
+            tipo = f"{'número grande · ' if c in grandes else ''}recorte {tc(r0 / q)} → {tc(r1 / q)} ({(r1 - r0) / q:.1f} s)"
         else:
             tipo = "sem número grande (a cabeça esconderia o texto)"
         print(f"  {marca} {c:6s} {tc(a0 / q)} → {tc(b0 / q)}  {tipo}")
-    pequenas = [c for c in pedidas if c not in grandes]
+    pequenas = [c for c in pedidas if c not in grandes and c not in modelos3d]
     if pequenas and not a.forcar:
         raise ValueError(f"{', '.join(pequenas)} não tem número grande: o texto atrás da cabeça só funciona em número/contador "
                          "(em título, legenda e chips a cabeça esconde o meio da frase). Use --forcar se quiser assim mesmo")
@@ -469,6 +474,9 @@ def main(argv=None):
     p.add_argument("--cenas", help="ids das cenas que o editor pediu, ex.: L3D,L1A (obrigatório para --aplicar)")
     p.add_argument("--plano", help="outro plano de cenas (padrão: o do config)")
     p.add_argument("--forcar", action="store_true", help="aceita cena sem número grande")
+    p.add_argument("--trecho", help="parte do motion que passa por trás do apresentador: tudo, saida (último 1,5 s), entrada "
+                                    "(primeiros 2,5 s) ou segundos contados do começo do motion, ex.: 4.5-6. Padrão: a batida do "
+                                    "número; no motion de modelo 3D (giro3d), a saida")
     p.add_argument("--aplicar", action="store_true")
     p = sub.add_parser("enquadrar", help="enquadra os takes da câmera: --auto acha o rosto e calcula escala/posição (com prévia); --aplicar muda")
     p.add_argument("sequencias", nargs="*")

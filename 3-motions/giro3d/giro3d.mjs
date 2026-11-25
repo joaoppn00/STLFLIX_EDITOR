@@ -197,7 +197,8 @@ function render(o) {
   }
   destino ||= path.join(pasta, "motion-3d");
   fs.mkdirSync(destino, { recursive: true });
-  const base = `${slug(r.nome || path.basename(pasta))}-giro3d-${r.luz}`;
+  // a 1ª parte do nome (até o primeiro "-") é o código do motion na timeline (o `recorte` e a galeria usam): sem hífen no meio
+  const base = `${slug(r.nome || path.basename(pasta)).replace(/-/g, "")}-giro3d-${r.luz}`;
   const mov = path.join(destino, `${base}.mov`), previa = path.join(destino, `previa-${base}.mp4`);
   const antigos = [mov, previa].filter((f) => fs.existsSync(f));
   if (antigos.length) {                                   // nunca sobrescreve: o anterior vai para uma subpasta datada

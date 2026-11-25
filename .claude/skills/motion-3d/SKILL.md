@@ -25,6 +25,7 @@ Tudo em `3-motions/giro3d/` (detalhes no `README.md` de lá). Cada passo leva se
 6. **Tempo:** 6 s por padrão, com a saída no último 1,2 s. Para ficar mais tempo na tela, `--duracao 8`; sem saída, `--sem-saida`.
 7. **Luz:** o padrão é `cinema`, aprovado como padrão do time. `--luz cinema-forte | estudio | campanha` só se o editor pedir.
 8. **Para colocar na timeline:** importar o `.mov` e pôr na V2, escala 200, na frase que o editor disser (regras de "mostrar antes de mudar" do CLAUDE.md).
+9. **Passar por trás do ator** (possibilidade, só quando o editor pedir): com o `.mov` já na V2, `./stlflix.cmd --projeto <VSL> recorte <seq>` lista os motions. O código do 3D é a 1ª parte do nome do arquivo, por exemplo `THEHOLYFAMILY`. Depois `recorte <seq> --cenas <CÓDIGO> --aplicar` recorta o apresentador com IA e põe na V3. Por padrão só na **saída** (último 1,5 s), então o modelo sai subindo por trás da cabeça. Outros trechos: `--trecho entrada | tudo | 4.5-6`. Antes do `--aplicar`, mostre o trecho que o comando listou e espere o ok. Leva de 10 a 50 s na GPU. Fica mais bonito com o modelo pousando mais alto (`"altura": 0.25`). Detalhes no README do giro3d.
 
 ## Cuidados
 
