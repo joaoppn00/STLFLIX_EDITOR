@@ -47,6 +47,34 @@ def cenas_na_timeline(seq, trilha_motions):
     return out
 
 
+def motions_3d(seq, trilha_motions):
+    """ids dos motions de modelo 3D (3-motions/giro3d: o nome do .mov tem "giro3d") na trilha de motions."""
+    nome = "Video " + trilha_motions.lstrip("Vv")
+    trilha = next((t for t in seq["video"] if t["name"] == nome), None)
+    return {_id_da_cena(c["name"]) for c in (trilha["items"] if trilha else [])
+            if "giro3d" in c["name"].lower() and "recorte" not in c["name"].lower()}
+
+
+def trecho_pedido(trecho, a0, b0, fps):
+    """Quadros (de, até) do recorte dentro do motion (a0..b0): tudo, saida, entrada ou "4.5-6" (segundos do motion)."""
+    t = (trecho or "tudo").strip().lower().replace(",", ".")
+    if t == "tudo":
+        de, ate = a0, b0
+    elif t in ("saida", "saída"):
+        de, ate = b0 - round(1.5 * fps), b0             # a saída do giro3d leva 1,2 s; meio segundo de folga antes
+    elif t == "entrada":
+        de, ate = a0, a0 + round(2.5 * fps)
+    else:
+        m = re.fullmatch(r"([\d.]+)\s*-\s*([\d.]+)", t)
+        if not m:
+            raise ValueError(f"--trecho '{trecho}': use tudo, saida, entrada ou segundos como 4.5-6")
+        de, ate = a0 + round(float(m.group(1)) * fps), a0 + round(float(m.group(2)) * fps)
+    de, ate = max(a0, de), min(b0, ate)
+    if ate - de < 2:
+        raise ValueError(f"--trecho '{trecho}' fica fora do motion ({(b0 - a0) / fps:.1f} s)")
+    return de, ate
+
+
 def extensao(clipes):
     return min(c[0] for c in clipes), max(c[1] for c in clipes)
 

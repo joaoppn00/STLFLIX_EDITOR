@@ -14,7 +14,7 @@ import tempfile
 from . import campanha as campanhas
 from . import plano, vsls
 from .blocos import ler_roteiro
-from .motions import arquivos_motion
+from .motions import arquivos_motion, registro_timeline
 from .projeto import Projeto
 from .vsls import KIT
 
@@ -222,17 +222,36 @@ def projeto(pasta):
                          f"Cria os motions {' e '.join(sem[:2])} da {vid} para eu ver" if not feitos else
                          f"Cria os motions que faltam da {vid}" + (" e refaz os que mudaram" if mudaram else ""), _uri(pasta_mov))
 
-    # 6. Entregar
-    pasta_exp = proj.caminho(proj["pastas"]["exports"])
-    n = len(_conteudo(pasta_exp))
-    alvo = next(iter(seqs), "corpo")
-    if n:
-        entregar = _etapa("Entregar", "ok", f"{n} arquivos exportados", pasta=_uri(pasta_exp))
+    # 6. Entregar: a entrega do kit é a timeline montada (decupagem + motions na V2); cor e som são feitos no DaVinci.
+    # Quem diz o que já foi colocado é o registro gravado pelo `motions <seq> --aplicar` (sem abrir o FilmCraft).
+    reg = registro_timeline(proj)
+    entregues, refazer, faltam = [], [], []
+    for k in seqs:
+        try:
+            p_k = proj.plano(k)
+        except KeyError:
+            p_k = None
+        ids_k = [c["id"] for c in plano.ler(p_k)] if p_k and os.path.exists(p_k) else []
+        r = reg.get(k)
+        if r and ids_k and set(ids_k) <= set(r.get("ids", [])):
+            novos = [i for i in ids_k if i in movs and os.path.getmtime(movs[i]) > r.get("quando", 0) + 5]
+            (refazer if novos else entregues).append(k)
+        else:
+            faltam.append(k)
+    if seqs and not faltam and not refazer:
+        entregar = _etapa("Entregar", "ok", "timeline montada (decupagem + motions): " + ", ".join(entregues)
+                          + " · cor e som seguem no DaVinci", pasta=_uri(pasta_mov))
+    elif refazer:
+        entregar = _etapa("Entregar", "aviso", "motions refeitos depois de colocar na timeline: " + ", ".join(refazer),
+                          f"Coloca de novo os motions no {refazer[0]} da {vid}", _uri(pasta_mov))
+    elif entregues:
+        entregar = _etapa("Entregar", "aviso", "na timeline: " + ", ".join(entregues) + " · falta: " + ", ".join(faltam),
+                          f"Coloca os motions no {faltam[0]} da {vid}", _uri(pasta_mov))
     elif motions["estado"] == "ok":
-        entregar = _etapa("Entregar", "falta", "pôr os motions na timeline, revisar, conferir e exportar",
-                          f"Coloca os motions no {alvo} da {vid} e confere antes de exportar", _uri(pasta_exp))
+        entregar = _etapa("Entregar", "falta", "pôr os motions na decupagem (V2) e revisar a timeline",
+                          f"Coloca os motions no {faltam[0] if faltam else 'corpo'} da {vid}", _uri(pasta_mov))
     else:
-        entregar = _etapa("Entregar", "info", "no fim: motions na timeline, conferir e exportar", pasta=_uri(pasta_exp))
+        entregar = _etapa("Entregar", "info", "no fim: a decupagem com os motions na timeline (cor e som no DaVinci)")
 
     etapas = [preparar, brutos, decupar, plano_e, motions, entregar]
     # próximo passo: o primeiro pendente depois da última etapa pronta (aviso antigo de uma etapa já passada não trava o painel)
@@ -240,7 +259,7 @@ def projeto(pasta):
     pendentes = [e for e in etapas if e["estado"] in ("falta", "aviso")]
     proximo = next((e for e in etapas[ultima_ok + 1:] if e["estado"] in ("falta", "aviso")), None) or \
         (pendentes[0] if pendentes else None) or \
-        _etapa("Tudo pronto", "ok", "revise na timeline e exporte uma nova versão quando quiser", f"Confere tudo antes de exportar a {vid}")
+        _etapa("Tudo pronto", "ok", "timeline entregue: revise no FilmCraft; cor e som seguem no DaVinci", f"Confere a timeline da {vid}")
     return dict(id=vid, nome=nome, tipo=tipo, pasta=proj.pasta, uri=_uri(proj.pasta), etapas=etapas, proximo=proximo,
                 galeria=galeria(proj, est) if est else None, campanha=camp,
                 mexido=_mexido(proj.pasta))

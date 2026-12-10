@@ -20,6 +20,8 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { lerPlano, cenaParaLinhas } from "./motor/dsl.mjs";
+import { atualizarPath } from "./motor/caminhos.mjs";
+atualizarPath();
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DS = path.join(KIT, "2-design-system");
@@ -42,7 +44,13 @@ function resolverVsl(arg) {
   const dentro = path.join(KIT, "projetos");
   const doKit = fs.existsSync(dentro) ? fs.readdirSync(dentro).filter((n) => !/^[_.]/.test(n)).map((n) => path.join(dentro, n)) : [];
   const nome = path.basename(path.normalize(arg.trim())).toLowerCase();
-  const achadas = [...new Set([...anotadas, ...doKit].map((p) => path.resolve(p)))]
+  // no Windows "D:\x" e "d:\x" são a mesma pasta (o kit roda de shells que escrevem a letra do disco diferente)
+  const unicas = new Map();
+  for (const p of [...anotadas, ...doKit].map((p) => path.resolve(p))) {
+    const k = process.platform === "win32" ? p.toLowerCase() : p;
+    if (!unicas.has(k)) unicas.set(k, p);
+  }
+  const achadas = [...unicas.values()]
     .filter((p) => path.basename(p).toLowerCase() === nome && fs.existsSync(path.join(p, "config.json")));
   if (achadas.length === 1) return achadas[0];
   if (achadas.length > 1) throw new Error(`há ${achadas.length} VSLs chamadas "${arg}": use o caminho (${achadas.join("; ")})`);

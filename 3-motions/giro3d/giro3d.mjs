@@ -11,6 +11,8 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { atualizarPath } from "../motor/caminhos.mjs";
+atualizarPath();
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const KIT = path.resolve(AQUI, "..", "..");
@@ -42,7 +44,13 @@ function resolverVsl(arg) {
   const dentro = path.join(KIT, "projetos");
   const doKit = fs.existsSync(dentro) ? fs.readdirSync(dentro).filter((n) => !/^[_.]/.test(n)).map((n) => path.join(dentro, n)) : [];
   const nome = path.basename(path.normalize(arg.trim())).toLowerCase();
-  const achadas = [...new Set([...anotadas, ...doKit].map((p) => path.resolve(p)))]
+  // no Windows "D:\x" e "d:\x" são a mesma pasta (o kit roda de shells que escrevem a letra do disco diferente)
+  const unicas = new Map();
+  for (const p of [...anotadas, ...doKit].map((p) => path.resolve(p))) {
+    const k = process.platform === "win32" ? p.toLowerCase() : p;
+    if (!unicas.has(k)) unicas.set(k, p);
+  }
+  const achadas = [...unicas.values()]
     .filter((p) => path.basename(p).toLowerCase() === nome && fs.existsSync(path.join(p, "config.json")));
   if (achadas.length === 1) return achadas[0];
   throw new Error(achadas.length ? `há ${achadas.length} VSLs chamadas "${arg}": use o caminho` : `não achei a VSL "${arg}"`);
@@ -197,7 +205,8 @@ function render(o) {
   }
   destino ||= path.join(pasta, "motion-3d");
   fs.mkdirSync(destino, { recursive: true });
-  const base = `${slug(r.nome || path.basename(pasta))}-giro3d-${r.luz}`;
+  // a 1ª parte do nome (até o primeiro "-") é o código do motion na timeline (o `recorte` e a galeria usam): sem hífen no meio
+  const base = `${slug(r.nome || path.basename(pasta)).replace(/-/g, "")}-giro3d-${r.luz}`;
   const mov = path.join(destino, `${base}.mov`), previa = path.join(destino, `previa-${base}.mp4`);
   const antigos = [mov, previa].filter((f) => fs.existsSync(f));
   if (antigos.length) {                                   // nunca sobrescreve: o anterior vai para uma subpasta datada

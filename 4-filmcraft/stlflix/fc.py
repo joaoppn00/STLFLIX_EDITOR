@@ -11,8 +11,9 @@ import socket
 import subprocess
 import time
 
+from .caminhos import filmcraft_exe
+
 TOKEN_FILE = os.path.join(os.path.expanduser("~"), ".config", "filmcraft", "control_token")
-EXE = os.environ.get("FILMCRAFT_EXE", r"C:\Program Files\FilmCraft\filmcraft.exe")
 PORT = int(os.environ.get("FILMCRAFT_CONTROL_PORT", "9876"))
 
 
@@ -45,8 +46,12 @@ def abrir(projeto_fcproj=None, esperar_s=120):
     """Abre o FilmCraft com o controle ligado (e o projeto, se informado) e espera a porta responder."""
     if porta_aberta():
         return True
+    exe = filmcraft_exe()
+    if not exe:
+        raise FilmCraftError("FilmCraft não encontrado neste computador. Instale pelo ArtCraft Launcher "
+                             "(https://getartcraft.com) ou diga onde está: setx FILMCRAFT_EXE \"<caminho>\\filmcraft.exe\"")
     env = dict(os.environ, FILMCRAFT_CONTROL_TOKEN=token(create=True))
-    args = [EXE, "--control", str(PORT)] + ([projeto_fcproj] if projeto_fcproj else [])
+    args = [exe, "--control", str(PORT)] + ([projeto_fcproj] if projeto_fcproj else [])
     flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     subprocess.Popen(args, env=env, creationflags=flags, close_fds=True)
     for _ in range(int(esperar_s / 2)):

@@ -13,9 +13,11 @@ description: Instala ou confere o ambiente do STLFLIX_EDITOR (Git, Node, Python,
 3. Explique o que falta e, com o ok do editor, rode a instalação (pode levar 5–15 min: baixa o faster-whisper e, com placa NVIDIA, as bibliotecas CUDA):
    `powershell -ExecutionPolicy Bypass -File 1-instalacao/instalar.ps1`
    Rode em segundo plano e avise quando terminar.
-4. Se o Git, Node, Python ou ffmpeg acabaram de ser instalados pelo winget, o terminal atual não enxerga: peça para fechar e abrir o app do Claude e começar uma conversa nova (aba Code → pasta `C:\STLFLIX_EDITOR`), e rode `-Verificar` de novo.
-5. **FilmCraft não é instalado pelo script.** O editor baixa o **ArtCraft Launcher** em https://getartcraft.com, instala o FilmCraft por ele e mantém na versão **0.13 ou mais nova**. O script só confere `C:\Program Files\FilmCraft\filmcraft.exe`.
-6. O instalador baixa o modelo do Whisper (large-v3-turbo, ~1,6 GB) se ele ainda não estiver no computador; avise o editor que demora na primeira vez. Internet lenta? `-SemModelo` pula essa parte, e a primeira transcrição baixa sozinha.
+   Sem winget (Windows sem o "Instalador de Aplicativo"), ou se o winget falhar, o script baixa Python, Node e ffmpeg direto dos sites oficiais.
+4. **Depois de instalar qualquer coisa, o app do Claude precisa ser fechado e aberto de novo** (o script avisa com "IMPORTANTE: feche o app do Claude"). O Windows só avisa os programas abertos depois da instalação; até reabrir, os comandos `node` e `ffmpeg` desta conversa dão "não encontrado". Peça para fechar por completo (inclusive o ícone perto do relógio), abrir uma conversa nova (aba Code → pasta `C:\STLFLIX_EDITOR`) e rode `-Verificar` de novo. Os comandos do kit (`stlflix.cmd`, `motions.mjs`) já relêem os caminhos sozinhos; só o `node` chamado direto depende de reabrir.
+5. **FilmCraft não é instalado pelo script.** O editor baixa o **ArtCraft Launcher** em https://getartcraft.com, instala o FilmCraft por ele e mantém na versão **0.13 ou mais nova**. O kit procura o `filmcraft.exe` em `C:\Program Files\FilmCraft`, nas pastas do usuário, no registro do Windows e no atalho do menu Iniciar, e guarda o que achou em `%LOCALAPPDATA%\STLFLIX_EDITOR\filmcraft.json`. Se mesmo assim não achar, peça para o editor clicar com o botão direito no atalho do FilmCraft → Abrir local do arquivo, e grave o caminho: `setx FILMCRAFT_EXE "<pasta>\filmcraft.exe"` (depois reabrir o app do Claude).
+6. Para ver o que o kit enxerga neste computador (ffmpeg, node, npx, git, FilmCraft): `"%LOCALAPPDATA%/STLFLIX_EDITOR/venv/Scripts/python.exe" -m stlflix.caminhos`.
+7. O instalador baixa o modelo do Whisper (large-v3-turbo, ~1,6 GB) se ele ainda não estiver no computador; avise o editor que demora na primeira vez. Internet lenta? `-SemModelo` pula essa parte, e a primeira transcrição baixa sozinha.
 
 ## Itens que podem ficar como aviso
 

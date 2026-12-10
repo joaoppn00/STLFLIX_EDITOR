@@ -16,6 +16,27 @@ node 3-motions/giro3d/giro3d.mjs render   --modelo <pasta> [--luz cinema] [--dur
   - **Sem `--projeto`**: os arquivos vão para `<pasta do modelo>/motion-3d/`.
   - **Com `--projeto VSL-X`**: vão para `<VSL>/05-motions/3d/`, e a prévia usa o quadro de referência da VSL.
   - **Versão anterior**: nunca é sobrescrita. Vai para `_giro3d anteriores (dd-mm HHhMM)`.
+  - **Nome**: `<nome do modelo sem espaços>-giro3d-<luz>.mov`, por exemplo `theholyfamily-giro3d-cinema.mov`. A primeira parte (`THEHOLYFAMILY`) é o código do motion na timeline.
+
+## Passar por trás do apresentador (rotoscopia)
+
+Com o `.mov` já na V2, o `recorte` do kit recorta o apresentador com IA e põe o recorte na V3, no mesmo quadro. Assim o modelo passa **por trás** dele. Por padrão isso vale só para a **saída** (o último 1,5 s), então o modelo continua na frente enquanto está pousado no centro:
+
+```
+./stlflix.cmd --projeto <VSL> recorte <seq>                                         lista os motions (o 3D aparece como candidato)
+./stlflix.cmd --projeto <VSL> recorte <seq> --cenas THEHOLYFAMILY --aplicar         sai por trás do ator
+./stlflix.cmd --projeto <VSL> recorte <seq> --cenas THEHOLYFAMILY --trecho entrada --aplicar
+```
+
+- **`--trecho`**: escolhe outra parte do motion.
+  - `saida` (padrão do 3D);
+  - `entrada` (os primeiros 2,5 s, quando ele desce passando pela cabeça);
+  - `tudo` (o motion inteiro por trás);
+  - segundos contados do começo do motion, por exemplo `4.5-6`.
+- **Um trecho por vez:** cada cena tem um recorte. Pedir outro trecho troca o que estava na V3.
+- **Combina melhor com:** o modelo pousando mais alto (`"altura": 0.25`) ou menor (`"tamanho": 0.7`), para a passagem por trás da cabeça ficar clara.
+- **Só mexe na timeline com `--aplicar`**, depois de mostrar ao editor o que vai mudar. Leva de 10 a 50 s na GPU (bem mais sem placa NVIDIA) e só tira da V3 o recorte antigo da mesma cena.
+- Se a montagem mudar ou o motion for movido, refaça o recorte.
 
 Luzes (`--luz` ou `"luz"` na receita):
 

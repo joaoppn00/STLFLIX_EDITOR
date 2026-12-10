@@ -27,6 +27,7 @@ O apresentador recortado vai para a V3, por cima do motion, só na batida do nú
 2. `./stlflix.cmd --projeto <VSL> recorte <seq> --cenas L3D --aplicar`. Na GPU leva de 10 a 50 s por cena (na 1ª vez em cada máquina ele prepara o ambiente da GPU, uns minutos); sem placa NVIDIA, cai para o processador (~6× mais lento). Peça ao editor para **não trocar de sequência no FilmCraft** enquanto roda. Cena sem número grande é recusada (a cabeça esconderia o texto); `--forcar` só se o editor insistir.
 3. Cada cena sai com `✓ alinhado` (comparou quadros com e sem o recorte). Mostre um quadro com `file.exportFrame` e lembre o **Ctrl+S**.
 4. Mudou a montagem da V1 ou reencaixou os motions? Rode de novo nas mesmas cenas: o recorte é da câmera já montada, num trecho fixo.
+5. **Modelo 3D passando por trás do ator** (motion do `giro3d` na V2): mesmo comando, com o código do modelo (`--cenas THEHOLYFAMILY`). Ele é aceito sem `--forcar` e, por padrão, recorta só a **saída** (último 1,5 s), para o modelo sair subindo por trás da cabeça. `--trecho entrada | tudo | 4.5-6` escolhe outra parte; detalhes em `3-motions/giro3d/README.md`.
 
 Cuidados (aprendidos no teste da VSL-Lincoln): o recorte entra pelo **número do quadro** (pelos segundos ele atrasa 1 quadro e vira fantasma em cada corte da bruta); nunca use `file.import` com `replace` (troca o projeto inteiro).
 

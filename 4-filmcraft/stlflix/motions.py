@@ -125,6 +125,29 @@ def aplicar(fc, proj, chave, P):
     return len(colocados)
 
 
+REGISTRO_TIMELINE = ".registro-timeline.json"
+
+
+def registro_timeline(proj):
+    """{chave: {sequencia, quando, ids, clipes}}: em que sequências os motions já foram colocados (o painel usa
+    para a etapa Entregar sem precisar abrir o FilmCraft)."""
+    try:
+        return json.load(open(os.path.join(proj.caminho(proj["pastas"]["motions"]), REGISTRO_TIMELINE), encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def registrar_timeline(proj, chave, ids, clipes, quando=None):
+    import time
+    reg = registro_timeline(proj)
+    reg[proj.chave(chave)] = dict(sequencia=proj.sequencia(chave), quando=quando or time.time(), ids=sorted(ids), clipes=clipes)
+    pasta = proj.pasta_de("motions")
+    arq = os.path.join(pasta, REGISTRO_TIMELINE)
+    tmp = arq + ".novo"
+    json.dump(reg, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    os.replace(tmp, arq)
+
+
 def tabela(P, fora):
     linhas = []
     for p in P:

@@ -99,7 +99,21 @@ def cmd_vsls(a):
 
 def cmd_abrir(proj, a):
     fcproj = proj["filmcraft"]["projeto"]
-    ok = abrir(proj.caminho(fcproj) if fcproj else None)
+    caminho = proj.caminho(fcproj) if fcproj else None
+    ja_aberto = porta_aberta()
+    ok = abrir(caminho)
+    if ok and ja_aberto and caminho:
+        # o FilmCraft já estava aberto: confere se é o projeto desta VSL (pelas sequências do config)
+        esperadas = set(proj["sequencias"].values())
+        abertas = set(FC().sequencias())
+        if esperadas and not esperadas <= abertas:
+            if a.trocar:
+                FC().run("file.open", path=caminho)
+                print(f"FilmCraft trocou para o projeto {os.path.basename(caminho)}")
+                return
+            print(f"⚠ o FilmCraft já estava aberto com OUTRO projeto. Salve o que estiver aberto (Ctrl+S) e rode "
+                  f"de novo com --trocar para abrir {os.path.basename(caminho)}")
+            return
     print("FilmCraft aberto com o controle ligado" if ok else "o controle não respondeu: veja se há alguma janela pedindo resposta no FilmCraft")
 
 
@@ -271,6 +285,7 @@ def cmd_motions(proj, a):
     print(motions.tabela(P, fora))
     if a.aplicar:
         n = motions.aplicar(FC(), proj, a.sequencia, P)
+        motions.registrar_timeline(proj, a.sequencia, [p["id"] for p in P], n)
         print(f"✓ {n} clipes de motion colocados em '{proj.sequencia(a.sequencia)}' ({proj['motions']['trilha']}, "
               f"escala {proj['motions']['escala']:.0f}). Revise e salve com Ctrl+S.")
     else:
@@ -292,18 +307,23 @@ def cmd_recorte(proj, a):
     faltam = [c for c in pedidas if c not in cenas]
     if faltam:
         raise ValueError(f"cena sem motion na trilha {proj['motions']['trilha']} de '{nome}': {', '.join(faltam)} (encaixe os motions antes)")
+    modelos3d = recorte.motions_3d(seq, proj["motions"]["trilha"])     # o modelo passa por trás do ator: não é texto
     trechos = {}
     for c, clipes in cenas.items():
         a0, b0 = recorte.extensao(clipes)
         trechos[c] = recorte.quadros_da_batida(clipes, grandes[c], q) if c in grandes else (a0, b0)
-        marca = "●" if c in pedidas else ("○" if c in grandes else " ")
-        if c in grandes:
-            r0, r1 = trechos[c]
-            tipo = f"número grande · recorte {tc(r0 / q)} → {tc(r1 / q)} ({(r1 - r0) / q:.1f} s)"
+        if a.trecho or c in modelos3d:
+            trechos[c] = recorte.trecho_pedido(a.trecho or "saida", a0, b0, q)
+        marca = "●" if c in pedidas else ("○" if c in grandes or c in modelos3d else " ")
+        r0, r1 = trechos[c]
+        if c in modelos3d:
+            tipo = f"modelo 3D · por trás do ator {tc(r0 / q)} → {tc(r1 / q)} ({(r1 - r0) / q:.1f} s)"
+        elif c in grandes or a.trecho:
+            tipo = f"{'número grande · ' if c in grandes else ''}recorte {tc(r0 / q)} → {tc(r1 / q)} ({(r1 - r0) / q:.1f} s)"
         else:
             tipo = "sem número grande (a cabeça esconderia o texto)"
         print(f"  {marca} {c:6s} {tc(a0 / q)} → {tc(b0 / q)}  {tipo}")
-    pequenas = [c for c in pedidas if c not in grandes]
+    pequenas = [c for c in pedidas if c not in grandes and c not in modelos3d]
     if pequenas and not a.forcar:
         raise ValueError(f"{', '.join(pequenas)} não tem número grande: o texto atrás da cabeça só funciona em número/contador "
                          "(em título, legenda e chips a cabeça esconde o meio da frase). Use --forcar se quiser assim mesmo")
@@ -435,7 +455,8 @@ def main(argv=None):
     p.add_argument("--nome", help="nome da VSL (padrão: o nome da pasta)")
     p.add_argument("--campanha", help="pasta em 2-design-system/campanhas (padrão: a do modelo)")
     p.add_argument("--tipo", choices=["vsl", "anuncio"], default="vsl", help="vsl (padrão) ou anuncio: o painel separa os dois")
-    sub.add_parser("abrir", help="abre o FilmCraft com o controle ligado e o projeto do config")
+    sp = sub.add_parser("abrir", help="abre o FilmCraft com o controle ligado e o projeto do config")
+    sp.add_argument("--trocar", action="store_true", help="se o FilmCraft já está aberto com outro projeto, troca para o desta VSL")
     sub.add_parser("status", help="o que já está preenchido / gerado no projeto")
     p = sub.add_parser("transcrever-brutos", help="transcreve cada take da câmera (para a decupagem) e escreve 06-transcricoes/brutos.md")
     p.add_argument("--pasta", help="pasta com os brutos (padrão: os importados no FilmCraft aberto, ou 02-brutos)")
@@ -469,6 +490,9 @@ def main(argv=None):
     p.add_argument("--cenas", help="ids das cenas que o editor pediu, ex.: L3D,L1A (obrigatório para --aplicar)")
     p.add_argument("--plano", help="outro plano de cenas (padrão: o do config)")
     p.add_argument("--forcar", action="store_true", help="aceita cena sem número grande")
+    p.add_argument("--trecho", help="parte do motion que passa por trás do apresentador: tudo, saida (último 1,5 s), entrada "
+                                    "(primeiros 2,5 s) ou segundos contados do começo do motion, ex.: 4.5-6. Padrão: a batida do "
+                                    "número; no motion de modelo 3D (giro3d), a saida")
     p.add_argument("--aplicar", action="store_true")
     p = sub.add_parser("enquadrar", help="enquadra os takes da câmera: --auto acha o rosto e calcula escala/posição (com prévia); --aplicar muda")
     p.add_argument("sequencias", nargs="*")
