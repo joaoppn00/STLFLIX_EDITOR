@@ -58,7 +58,7 @@ powershell -ExecutionPolicy Bypass -File 1-instalacao/instalar.ps1 [-Verificar]
 | `escolher-pasta` | Abre a janela "Escolher pasta" do Windows e mostra o caminho escolhido | não |
 | `campanha listar\|nova\|importar\|conferir [código]` (sem `--projeto`) | Campanhas visuais dos motions em `2-design-system/campanhas`: cria a partir dos PNGs do design (recorta, padroniza 520 px, corrige nomes), confere cores, logo e ícones | não (muda o kit) |
 | `nova [--nome X] [--campanha bf26] [--tipo anuncio]` | Cria a pasta `--projeto` (caminho completo, onde o editor quiser) a partir de `projetos/_MODELO-VSL` e anota a VSL; `--tipo anuncio` grava `"tipo": "anuncio"` e começa com um criativo `c1` | não |
-| `abrir` | Abre o FilmCraft com o controle ligado e o `.fcproj` do config | não |
+| `abrir [--trocar]` | Abre o FilmCraft com o controle ligado e o `.fcproj` do config. Se ele já está aberto com outro projeto, avisa; `--trocar` troca (peça para salvar o aberto antes) | não |
 | `status` | O que já está preenchido e gerado | não |
 | `transcrever-brutos [--pasta] [--so] [--refazer] [--rapido]` | Cada take da câmera (`takes.prefixo`) → Whisper → `06-transcricoes/brutos.md`; pega os brutos do FilmCraft aberto, de `02-brutos` ou de `--pasta`. Faz também a **passada detalhada** (literal com tropeços, janelas de 4 s e fala baixa) e põe no `brutos.md` os **pontos para conferir** de cada take (`--rapido` pula) | não |
 | `decupar <seq> [--conferir] [--aplicar]` | Mostra os cortes da `06-transcricoes/decupagem-<seq>.md`; `--conferir` ouve de perto os dois lados de cada emenda e avisa repetição, fala baixa e corte no meio da fala; `--aplicar` duplica a sequência (backup), tira os brutos dela e monta a decupagem no estilo do time | **com --aplicar** |

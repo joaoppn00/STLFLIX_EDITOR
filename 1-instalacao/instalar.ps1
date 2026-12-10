@@ -19,15 +19,56 @@ $ErrorActionPreference = "Continue"
 $KIT = Split-Path -Parent $PSScriptRoot
 $HF_VERSAO = "0.8.176"
 $FC_MIN = [version]"0.13.0"
-$FC_EXE = "C:\Program Files\FilmCraft\filmcraft.exe"
 $VENV = Join-Path $env:LOCALAPPDATA "STLFLIX_EDITOR\venv"
 $VENV_PY = Join-Path $VENV "Scripts\python.exe"
 $resultado = New-Object System.Collections.ArrayList
+$script:instalou = $false
+. (Join-Path $PSScriptRoot "comum.ps1")      # Atualizar-Path, Achar-FilmCraft
+Atualizar-Path                               # o PATH desta janela pode estar velho (instalações de antes)
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-function Atualizar-Path {
-    $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
-}
 function Tem($cmd) { [bool](Get-Command $cmd -ErrorAction SilentlyContinue) }
+
+# Sem winget (Windows sem o "Instalador de Aplicativo"): baixa o instalador oficial e roda sem perguntas.
+function Baixar($url, $arquivo) {
+    $destino = Join-Path $env:TEMP $arquivo
+    Write-Host "    baixando $url ..."
+    try { Invoke-WebRequest -Uri $url -OutFile $destino -UseBasicParsing -ErrorAction Stop; return $destino }
+    catch { Write-Host "    não consegui baixar: $($_.Exception.Message)"; return $null }
+}
+function Instalar-Direto($nome) {
+    switch ($nome) {
+        "Python 3.12" {
+            $f = Baixar "https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe" "python-3.12.10-amd64.exe"
+            if ($f) { Start-Process $f -ArgumentList "/quiet", "InstallAllUsers=0", "PrependPath=1", "Include_launcher=1", "Include_test=0" -Wait }
+        }
+        "Node.js LTS" {
+            try {
+                $lista = (Invoke-WebRequest "https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt" -UseBasicParsing).Content
+                $msi = [regex]::Match($lista, "node-v[\d.]+-x64\.msi").Value
+                $f = Baixar "https://nodejs.org/dist/latest-v22.x/$msi" $msi
+                if ($f) { Start-Process msiexec.exe -ArgumentList "/i", "`"$f`"", "/qn", "/norestart" -Wait -Verb RunAs }
+            } catch { Write-Host "    não consegui baixar o Node.js: $($_.Exception.Message)" }
+        }
+        "ffmpeg" {
+            $f = Baixar "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" "ffmpeg-essentials.zip"
+            if ($f) {
+                $pasta = Join-Path $env:LOCALAPPDATA "STLFLIX_EDITOR\ffmpeg"
+                $tmp = Join-Path $env:TEMP "ffmpeg-stlflix"
+                Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+                Expand-Archive $f $tmp -Force
+                $bin = Get-ChildItem $tmp -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+                if ($bin) {
+                    New-Item -ItemType Directory -Force (Join-Path $pasta "bin") | Out-Null
+                    Copy-Item (Join-Path $bin.DirectoryName "*.exe") (Join-Path $pasta "bin") -Force
+                    $user = [Environment]::GetEnvironmentVariable("Path", "User")
+                    if ($user -notlike "*STLFLIX_EDITOR\ffmpeg\bin*") { [Environment]::SetEnvironmentVariable("Path", ($user.TrimEnd(";") + ";" + (Join-Path $pasta "bin")), "User") }
+                }
+            }
+        }
+        default { Write-Host "    instale $nome manualmente" }
+    }
+}
 function Anotar($ok, $item, $detalhe, $essencial = $true) {
     [void]$resultado.Add([pscustomobject]@{ ok = $ok; item = $item; detalhe = $detalhe; essencial = $essencial })
     $marca = if ($ok) { "[ok]" } elseif ($essencial) { "[FALTA]" } else { "[aviso]" }
@@ -35,9 +76,14 @@ function Anotar($ok, $item, $detalhe, $essencial = $true) {
 }
 function Instalar($id, $nome) {
     if ($Verificar) { return $false }
-    if (-not (Tem winget)) { Write-Host "    winget indisponível: instale $nome manualmente"; return $false }
-    Write-Host "    instalando $nome pelo winget..."
-    winget install --id $id -e --silent --accept-source-agreements --accept-package-agreements | Out-Host
+    $script:instalou = $true
+    if (Tem winget) {
+        Write-Host "    instalando $nome pelo winget..."
+        winget install --id $id -e --silent --source winget --accept-source-agreements --accept-package-agreements | Out-Host
+    } else {
+        Write-Host "    winget indisponível neste Windows: baixando $nome direto do site oficial..."
+        Instalar-Direto $nome
+    }
     Atualizar-Path
     return $true
 }
@@ -58,29 +104,44 @@ if (Tem git) { Anotar $true "Git" (git --version) } else { Anotar $false "Git" "
 # Node.js (HyperFrames)
 $node = if (Tem node) { Versao (node -v) } else { $null }
 if (-not $node -or $node.Major -lt 20) { [void](Instalar "OpenJS.NodeJS.LTS" "Node.js LTS"); $node = if (Tem node) { Versao (node -v) } else { $null } }
+if ((-not $node -or $node.Major -lt 20) -and -not $Verificar -and (Tem winget)) { Instalar-Direto "Node.js LTS"; Atualizar-Path; $node = if (Tem node) { Versao (node -v) } else { $null } }
 if ($node -and $node.Major -ge 20) { Anotar $true "Node.js" "v$node" } else { Anotar $false "Node.js" "precisa da versão 20 ou mais nova: https://nodejs.org" }
 
 # Python 3.12 (transcrição e scripts)
 function Python312 {
     if (Tem py) { $v = py -3.12 -V 2>$null; if ($LASTEXITCODE -eq 0 -and $v -match "3\.12") { return @("py", "-3.12") } }
-    if (Tem python) { $v = python -V 2>$null; if ($v -match "3\.1[1-3]") { return @("python") } }
+    # o "python" de WindowsApps é só um atalho para a Microsoft Store: não serve
+    $p = Get-Command python -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notmatch "WindowsApps" } | Select-Object -First 1
+    if ($p) { $v = & $p.Source -V 2>$null; if ($v -match "3\.1[1-3]") { return ,@($p.Source) } }
+    foreach ($exe in @(
+        (Join-Path $env:LOCALAPPDATA "Programs\Python\Python312\python.exe"),
+        (Join-Path $env:ProgramFiles "Python312\python.exe"),
+        (Join-Path $env:LOCALAPPDATA "Programs\Python\Python313\python.exe"),
+        (Join-Path $env:LOCALAPPDATA "Programs\Python\Python311\python.exe"))) {
+        if (Test-Path $exe) { return ,@($exe) }
+    }
     return $null
 }
 $py = Python312
 if (-not $py) { [void](Instalar "Python.Python.3.12" "Python 3.12"); $py = Python312 }
+if (-not $py -and -not $Verificar -and (Tem winget)) { Instalar-Direto "Python 3.12"; Atualizar-Path; $py = Python312 }
 if ($py) { Anotar $true "Python" ((& $py[0] $py[1..9] -V) -join "") } else { Anotar $false "Python" "instale o Python 3.12: https://www.python.org/downloads/" }
 
 # ffmpeg
 if (-not (Tem ffmpeg)) { [void](Instalar "Gyan.FFmpeg" "ffmpeg") }
+if (-not (Tem ffmpeg) -and -not $Verificar -and (Tem winget)) { Instalar-Direto "ffmpeg"; Atualizar-Path }
 if (Tem ffmpeg) { Anotar $true "ffmpeg" ((ffmpeg -version | Select-Object -First 1) -replace "Copyright.*", "") } else { Anotar $false "ffmpeg" "instale: winget install Gyan.FFmpeg" }
 
 # FilmCraft (ArtCraft Launcher)
-if (Test-Path $FC_EXE) {
+$FC_EXE = Achar-FilmCraft
+if ($FC_EXE) {
     $fv = Versao (Get-Item $FC_EXE).VersionInfo.ProductVersion
-    if ($fv -ge $FC_MIN) { Anotar $true "FilmCraft" "versão $fv" }
+    if (-not $fv) { $fv = Versao (& $FC_EXE --version 2>$null) }
+    if (-not $fv) { Anotar $true "FilmCraft" "$FC_EXE (versão não identificada: precisa ser 0.13 ou mais nova)" }
+    elseif ($fv -ge $FC_MIN) { Anotar $true "FilmCraft" "versão $fv em $(Split-Path $FC_EXE)" }
     else { Anotar $false "FilmCraft" "versão ${fv}: atualize pelo ArtCraft Launcher (o kit precisa da $FC_MIN ou mais nova)" }
 } else {
-    Anotar $false "FilmCraft" "instale pelo ArtCraft Launcher: https://getartcraft.com"
+    Anotar $false "FilmCraft" "não encontrado: instale pelo ArtCraft Launcher (https://getartcraft.com). Se já instalou em outra pasta: setx FILMCRAFT_EXE `"<pasta>\filmcraft.exe`""
     if (-not $Verificar) { Start-Process "https://getartcraft.com" }
 }
 
@@ -166,12 +227,15 @@ if (Test-Path $VENV_PY) {
 Write-Host ""
 if ($Json) { ConvertTo-Json -InputObject @($resultado) | Out-File -FilePath $Json -Encoding utf8 }
 $faltam = @($resultado | Where-Object { -not $_.ok -and $_.essencial })
+$reabrir = "IMPORTANTE: feche o app do Claude por completo (inclusive na bandeja, perto do relógio) e abra de novo, numa conversa nova na pasta do kit. Só assim ele enxerga o que acabou de ser instalado."
 if ($faltam.Count -eq 0) {
     Write-Host "Tudo pronto. Próximo passo: criar a pasta da VSL (veja COMECE-AQUI.md)."
+    if ($script:instalou) { Write-Host $reabrir }
     exit 0
 }
 Write-Host ("Falta resolver: " + (($faltam | ForEach-Object { $_.item }) -join ", "))
-if ($faltam | Where-Object { $_.item -in @("Git", "Node.js", "Python", "ffmpeg") }) {
-    Write-Host "Se algo acabou de ser instalado, feche e abra o app do Claude (conversa nova na pasta do kit) e rode o instalador de novo."
+if ($script:instalou -or ($faltam | Where-Object { $_.item -in @("Git", "Node.js", "Python", "ffmpeg") })) {
+    Write-Host $reabrir
+    Write-Host "Depois rode o instalador de novo para conferir."
 }
 exit 1

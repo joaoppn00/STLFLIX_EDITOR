@@ -20,6 +20,8 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { lerPlano, cenaParaLinhas } from "./motor/dsl.mjs";
+import { atualizarPath } from "./motor/caminhos.mjs";
+atualizarPath();
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DS = path.join(KIT, "2-design-system");

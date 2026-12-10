@@ -9,6 +9,8 @@ $kit = Split-Path -Parent $PSScriptRoot
 $dados = Join-Path $env:LOCALAPPDATA "STLFLIX_EDITOR"
 $marca = Join-Path $dados "boas-vindas.json"
 $python = Join-Path $dados "venv\Scripts\python.exe"
+. (Join-Path $PSScriptRoot "comum.ps1")   # Atualizar-Path, Achar-FilmCraft
+Atualizar-Path                             # o app do Claude pode ter aberto antes de instalar Node/ffmpeg
 
 $temNode = [bool](Get-Command node -ErrorAction SilentlyContinue)
 $temFfmpeg = [bool](Get-Command ffmpeg -ErrorAction SilentlyContinue)
@@ -22,7 +24,7 @@ $falta = @()
 if (-not (Test-Path $python)) { $falta += "Python e as ferramentas de transcrição" }
 if (-not $temNode) { $falta += "Node.js (motions)" }
 if (-not $temFfmpeg) { $falta += "ffmpeg" }
-if (-not (Test-Path "C:\Program Files\FilmCraft\filmcraft.exe")) { $falta += "FilmCraft (o editor instala pelo ArtCraft Launcher: https://getartcraft.com)" }
+if (-not (Achar-FilmCraft)) { $falta += "FilmCraft (o editor instala pelo ArtCraft Launcher: https://getartcraft.com)" }
 
 $caso = if (-not $instalado) { "INSTALAR" } elseif ($primeiraVez) { "PRIMEIRA-VEZ" } else { "DIA-A-DIA" }
 

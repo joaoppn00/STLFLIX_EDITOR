@@ -99,7 +99,21 @@ def cmd_vsls(a):
 
 def cmd_abrir(proj, a):
     fcproj = proj["filmcraft"]["projeto"]
-    ok = abrir(proj.caminho(fcproj) if fcproj else None)
+    caminho = proj.caminho(fcproj) if fcproj else None
+    ja_aberto = porta_aberta()
+    ok = abrir(caminho)
+    if ok and ja_aberto and caminho:
+        # o FilmCraft já estava aberto: confere se é o projeto desta VSL (pelas sequências do config)
+        esperadas = set(proj["sequencias"].values())
+        abertas = set(FC().sequencias())
+        if esperadas and not esperadas <= abertas:
+            if a.trocar:
+                FC().run("file.open", path=caminho)
+                print(f"FilmCraft trocou para o projeto {os.path.basename(caminho)}")
+                return
+            print(f"⚠ o FilmCraft já estava aberto com OUTRO projeto. Salve o que estiver aberto (Ctrl+S) e rode "
+                  f"de novo com --trocar para abrir {os.path.basename(caminho)}")
+            return
     print("FilmCraft aberto com o controle ligado" if ok else "o controle não respondeu: veja se há alguma janela pedindo resposta no FilmCraft")
 
 
@@ -441,7 +455,8 @@ def main(argv=None):
     p.add_argument("--nome", help="nome da VSL (padrão: o nome da pasta)")
     p.add_argument("--campanha", help="pasta em 2-design-system/campanhas (padrão: a do modelo)")
     p.add_argument("--tipo", choices=["vsl", "anuncio"], default="vsl", help="vsl (padrão) ou anuncio: o painel separa os dois")
-    sub.add_parser("abrir", help="abre o FilmCraft com o controle ligado e o projeto do config")
+    sp = sub.add_parser("abrir", help="abre o FilmCraft com o controle ligado e o projeto do config")
+    sp.add_argument("--trocar", action="store_true", help="se o FilmCraft já está aberto com outro projeto, troca para o desta VSL")
     sub.add_parser("status", help="o que já está preenchido / gerado no projeto")
     p = sub.add_parser("transcrever-brutos", help="transcreve cada take da câmera (para a decupagem) e escreve 06-transcricoes/brutos.md")
     p.add_argument("--pasta", help="pasta com os brutos (padrão: os importados no FilmCraft aberto, ou 02-brutos)")

@@ -11,6 +11,8 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { atualizarPath } from "../motor/caminhos.mjs";
+atualizarPath();
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const KIT = path.resolve(AQUI, "..", "..");
